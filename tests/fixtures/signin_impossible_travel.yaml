@@ -1,0 +1,62 @@
+cases:
+  - name: Amsterdam then Sydney 40 minutes later
+    expect: 1
+    events:
+      - table: SigninLogs
+        ago: 2h
+        row:
+          UserPrincipalName: dave@contoso.com
+          UserId: 22222222-2222-2222-2222-222222222222
+          IPAddress: 198.51.100.10
+          ResultType: "0"
+          AppDisplayName: Office 365 Exchange Online
+          LocationDetails: {city: Amsterdam, countryOrRegion: NL, geoCoordinates: {latitude: 52.37, longitude: 4.89}}
+      - table: SigninLogs
+        ago: 80m
+        row:
+          UserPrincipalName: dave@contoso.com
+          UserId: 22222222-2222-2222-2222-222222222222
+          IPAddress: 203.0.113.77
+          ResultType: "0"
+          AppDisplayName: Office 365 Exchange Online
+          LocationDetails: {city: Sydney, countryOrRegion: AU, geoCoordinates: {latitude: -33.87, longitude: 151.21}}
+    assert:
+      FromLocation: Amsterdam, NL
+      ToLocation: Sydney, AU
+      ToIP: 203.0.113.77
+  - name: Amsterdam then Rotterdam (short distance)
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 2h
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 198.51.100.10, ResultType: "0", LocationDetails: {city: Amsterdam, countryOrRegion: NL, geoCoordinates: {latitude: 52.37, longitude: 4.89}}}
+      - table: SigninLogs
+        ago: 100m
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 198.51.100.11, ResultType: "0", LocationDetails: {city: Rotterdam, countryOrRegion: NL, geoCoordinates: {latitude: 51.92, longitude: 4.48}}}
+  - name: Amsterdam then Toronto 20 hours later is a possible flight
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 22h
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 198.51.100.10, ResultType: "0", LocationDetails: {city: Amsterdam, countryOrRegion: NL, geoCoordinates: {latitude: 52.37, longitude: 4.89}}}
+      - table: SigninLogs
+        ago: 2h
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 203.0.113.80, ResultType: "0", LocationDetails: {city: Toronto, countryOrRegion: CA, geoCoordinates: {latitude: 43.65, longitude: -79.38}}}
+  - name: far-apart sign-ins by two different users
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 2h
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 198.51.100.10, ResultType: "0", LocationDetails: {city: Amsterdam, countryOrRegion: NL, geoCoordinates: {latitude: 52.37, longitude: 4.89}}}
+      - table: SigninLogs
+        ago: 100m
+        row: {UserPrincipalName: erin@contoso.com, IPAddress: 203.0.113.77, ResultType: "0", LocationDetails: {city: Sydney, countryOrRegion: AU, geoCoordinates: {latitude: -33.87, longitude: 151.21}}}
+  - name: failed sign-in from far away does not count
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 2h
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 198.51.100.10, ResultType: "0", LocationDetails: {city: Amsterdam, countryOrRegion: NL, geoCoordinates: {latitude: 52.37, longitude: 4.89}}}
+      - table: SigninLogs
+        ago: 100m
+        row: {UserPrincipalName: dave@contoso.com, IPAddress: 203.0.113.77, ResultType: "50126", LocationDetails: {city: Sydney, countryOrRegion: AU, geoCoordinates: {latitude: -33.87, longitude: 151.21}}}

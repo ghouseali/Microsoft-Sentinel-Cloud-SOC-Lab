@@ -1,0 +1,64 @@
+id: 48de488a-26d0-4cee-bc52-8dbf059aa341
+name: NSG rule opens a management port to the internet
+description: |
+  A network security group rule is created or changed to allow inbound SSH, RDP,
+  WinRM or SQL from any source on the internet. Attackers open these ports to
+  get remote access or to bypass a VPN, and they are also a common
+  misconfiguration that leads to brute force against VMs.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureActivity
+    dataTypes: [AzureActivity]
+queryFrequency: 15m
+queryPeriod: 15m
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [DefenseEvasion, InitialAccess]
+relevantTechniques: [T1686.001]
+query: |
+  let managementPorts = dynamic(["22", "3389", "5985", "5986", "1433", "3306"]);
+  let anySource = dynamic(["*", "0.0.0.0/0", "0.0.0.0", "internet", "any"]);
+  AzureActivity
+  | where TimeGenerated > ago(15m)
+  | where OperationNameValue =~ "MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE"
+  // The request body is logged on the Start event of the operation.
+  | where isnotempty(tostring(Properties_d.requestbody))
+  | extend Rule = parse_json(tostring(Properties_d.requestbody)).properties
+  | where tostring(Rule.direction) =~ "Inbound" and tostring(Rule.access) =~ "Allow"
+  | extend Sources = array_concat(pack_array(tostring(Rule.sourceAddressPrefix)),
+                                  todynamic(coalesce(tostring(Rule.sourceAddressPrefixes), "[]")))
+  | extend Ports = array_concat(pack_array(tostring(Rule.destinationPortRange)),
+                                todynamic(coalesce(tostring(Rule.destinationPortRanges), "[]")))
+  | mv-expand Source = Sources to typeof(string)
+  | where tolower(Source) in (anySource)
+  | mv-expand Port = Ports to typeof(string)
+  | where Port in (managementPorts) or Port == "*"
+      or (Port contains "-" and toint(split(Port, "-")[0]) <= 3389 and toint(split(Port, "-")[1]) >= 22)
+  | summarize TimeGenerated = max(TimeGenerated), OpenPorts = make_set(Port), Sources = make_set(Source)
+      by RuleId = _ResourceId, Caller, CallerIpAddress, ResourceGroup, CorrelationId
+  | extend NsgRule = tostring(split(RuleId, "/")[-1])
+  | extend CallerAccountName = tostring(split(Caller, "@")[0]),
+           CallerUPNSuffix = tostring(split(Caller, "@")[1])
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: CallerAccountName
+      - identifier: UPNSuffix
+        columnName: CallerUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIpAddress
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: RuleId
+customDetails:
+  OpenPorts: OpenPorts
+  NsgRule: NsgRule
+alertDetailsOverride:
+  alertDisplayNameFormat: "NSG rule {{NsgRule}} opens management ports to the internet"
+falsePositives:
+  - Short-lived lab VMs. Prefer Azure Bastion or just-in-time VM access instead of exceptions.
+version: 1.0.0

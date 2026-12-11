@@ -1,0 +1,56 @@
+id: da29b4f4-4620-4989-99ee-179a45c06ee5
+name: Command executed on a VM through Azure Run Command
+description: |
+  Someone uses the Azure control plane to run a script inside a virtual machine
+  (Run Command or the Custom Script extension). This gives SYSTEM or root code
+  execution on the VM without any network access to it, which makes it a common
+  way to move from a compromised Azure account into servers.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureActivity
+    dataTypes: [AzureActivity]
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Execution, LateralMovement]
+relevantTechniques: [T1651]
+query: |
+  let runCommandOps = dynamic([
+      "MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION",
+      "MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMANDS/WRITE",
+      "MICROSOFT.COMPUTE/VIRTUALMACHINESCALESETS/VIRTUALMACHINES/RUNCOMMAND/ACTION"]);
+  AzureActivity
+  | where TimeGenerated > ago(1h)
+  | where toupper(OperationNameValue) in (runCommandOps)
+  | where ActivityStatusValue in~ ("Success", "Succeeded", "Accept", "Accepted")
+  | extend VmResourceId = tostring(split(tolower(_ResourceId), "/runcommand", 0)[0])
+  | extend VmName = tostring(split(VmResourceId, "/")[8])
+  | summarize TimeGenerated = max(TimeGenerated), Executions = dcount(CorrelationId),
+      Operations = make_set(OperationNameValue)
+      by Caller, CallerIpAddress, VmResourceId, VmName, ResourceGroup
+  | extend CallerAccountName = tostring(split(Caller, "@")[0]),
+           CallerUPNSuffix = tostring(split(Caller, "@")[1])
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: CallerAccountName
+      - identifier: UPNSuffix
+        columnName: CallerUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIpAddress
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: VmResourceId
+customDetails:
+  VmName: VmName
+  Executions: Executions
+alertDetailsOverride:
+  alertDisplayNameFormat: "Run Command executed on {{VmName}} by {{Caller}}"
+falsePositives:
+  - Patch or configuration management tooling that uses Run Command. Exclude its managed identity.
+version: 1.0.0

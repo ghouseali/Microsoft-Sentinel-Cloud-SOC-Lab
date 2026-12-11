@@ -1,0 +1,21 @@
+cases:
+  - name: successful IMAP sign-in
+    expect: 1
+    events:
+      - table: SigninLogs
+        ago: 10m
+        row: {UserPrincipalName: frank@contoso.com, UserId: 33333333-3333-3333-3333-333333333333, IPAddress: 203.0.113.12, ResultType: "0", ClientAppUsed: IMAP4}
+    assert:
+      AccountName: frank
+  - name: failed legacy attempt (blocked by Conditional Access)
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 10m
+        row: {UserPrincipalName: frank@contoso.com, IPAddress: 203.0.113.12, ResultType: "53003", ClientAppUsed: IMAP4}
+  - name: modern browser sign-in
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 10m
+        row: {UserPrincipalName: frank@contoso.com, IPAddress: 198.51.100.30, ResultType: "0", ClientAppUsed: Browser}

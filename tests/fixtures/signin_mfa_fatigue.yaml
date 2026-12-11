@@ -1,0 +1,38 @@
+cases:
+  - name: six denied pushes then an approval raises a High alert
+    expect: 1
+    events:
+      - table: SigninLogs
+        ago: 30m
+        step: 1m
+        repeat: 6
+        row: {UserPrincipalName: "bob@contoso.com", UserId: "11111111-1111-1111-1111-111111111111", IPAddress: "203.0.113.9", ResultType: "500121", LocationDetails: {countryOrRegion: "RU"}}
+      - table: SigninLogs
+        ago: 5m
+        row: {UserPrincipalName: "bob@contoso.com", UserId: "11111111-1111-1111-1111-111111111111", IPAddress: "203.0.113.9", ResultType: "0", LocationDetails: {countryOrRegion: "RU"}}
+    assert:
+      DeniedPrompts: 6
+      ApprovedAfterSpam: true
+      AlertSeverity: High
+      AccountName: bob
+  - name: six denied pushes with no approval stays Medium
+    expect: 1
+    events:
+      - table: SigninLogs
+        ago: 30m
+        step: 1m
+        repeat: 6
+        row: {UserPrincipalName: "bob@contoso.com", UserId: "11111111-1111-1111-1111-111111111111", IPAddress: "203.0.113.9", ResultType: "500121"}
+    assert:
+      ApprovedAfterSpam: false
+      AlertSeverity: Medium
+  - name: two missed prompts followed by success is normal
+    expect: 0
+    events:
+      - table: SigninLogs
+        ago: 20m
+        repeat: 2
+        row: {UserPrincipalName: "carol@contoso.com", IPAddress: "198.51.100.20", ResultType: "500121"}
+      - table: SigninLogs
+        ago: 15m
+        row: {UserPrincipalName: "carol@contoso.com", IPAddress: "198.51.100.20", ResultType: "0"}

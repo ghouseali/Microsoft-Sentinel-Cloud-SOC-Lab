@@ -1,0 +1,70 @@
+cases:
+  - name: MFA policy disabled
+    expect: 1
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Update conditional access policy
+          Category: Policy
+          Result: success
+          InitiatedBy: {user: {userPrincipalName: compromised.admin@contoso.com, ipAddress: 203.0.113.5}}
+          TargetResources:
+            - displayName: Require MFA for all users
+              modifiedProperties:
+                - displayName: ConditionalAccessPolicy
+                  oldValue: '{"id":"a1","displayName":"Require MFA for all users","state":"enabled"}'
+                  newValue: '{"id":"a1","displayName":"Require MFA for all users","state":"disabled"}'
+    assert:
+      PolicyName: Require MFA for all users
+      Change: Disabled
+  - name: policy moved to report-only
+    expect: 1
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Update conditional access policy
+          Category: Policy
+          Result: success
+          InitiatedBy: {user: {userPrincipalName: compromised.admin@contoso.com}}
+          TargetResources:
+            - displayName: Block legacy auth
+              modifiedProperties:
+                - displayName: ConditionalAccessPolicy
+                  oldValue: '{"state":"enabled"}'
+                  newValue: '{"state":"enabledForReportingButNotEnforced"}'
+    assert:
+      Change: Set to report-only
+  - name: policy deleted
+    expect: 1
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Delete conditional access policy
+          Category: Policy
+          Result: success
+          InitiatedBy: {user: {userPrincipalName: compromised.admin@contoso.com}}
+          TargetResources:
+            - displayName: Block risky sign-ins
+              modifiedProperties:
+                - {displayName: ConditionalAccessPolicy, oldValue: '{"state":"enabled"}', newValue: null}
+    assert:
+      Change: Deleted
+  - name: enabling a report-only policy makes things stricter
+    expect: 0
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Update conditional access policy
+          Category: Policy
+          Result: success
+          InitiatedBy: {user: {userPrincipalName: admin@contoso.com}}
+          TargetResources:
+            - displayName: Require compliant device
+              modifiedProperties:
+                - displayName: ConditionalAccessPolicy
+                  oldValue: '{"state":"enabledForReportingButNotEnforced"}'
+                  newValue: '{"state":"enabled"}'

@@ -1,0 +1,66 @@
+id: caf7a1fd-53e6-4969-89ca-18424ff9adc0
+name: Privileged Entra ID role assigned outside PIM activation
+description: |
+  A user or service principal is given a highly privileged Microsoft Entra ID role
+  (Global Administrator, Privileged Role Administrator and similar) by a direct or
+  permanent assignment. Normal just-in-time PIM activations are excluded. Attackers
+  who gain admin access add a second admin account so they keep access after the
+  first one is cleaned up.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [AuditLogs]
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Persistence, PrivilegeEscalation]
+relevantTechniques: [T1098.003]
+query: |
+  let privilegedRoles = dynamic([
+      "Global Administrator", "Privileged Role Administrator",
+      "Privileged Authentication Administrator", "Security Administrator",
+      "Application Administrator", "Cloud Application Administrator",
+      "Exchange Administrator", "SharePoint Administrator",
+      "User Administrator", "Hybrid Identity Administrator",
+      "Conditional Access Administrator", "Partner Tier2 Support"]);
+  AuditLogs
+  | where TimeGenerated > ago(1h)
+  | where Category == "RoleManagement" and Result =~ "success"
+  | where OperationName has "Add member to role" or OperationName has "Add eligible member to role"
+  | where OperationName !has "PIM activation"
+  | mv-expand Target = TargetResources
+  | mv-expand Prop = Target.modifiedProperties
+  | where tostring(Prop.displayName) == "Role.DisplayName"
+  | extend RoleName = trim(@'"', tostring(Prop.newValue))
+  | where RoleName in (privilegedRoles)
+  | extend InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName),
+           InitiatedByApp = tostring(InitiatedBy.app.displayName),
+           InitiatorIP = tostring(InitiatedBy.user.ipAddress)
+  | extend Actor = coalesce(InitiatedByUser, InitiatedByApp)
+  | extend TargetUPN = tostring(TargetResources[0].userPrincipalName),
+           TargetName = tostring(TargetResources[0].displayName)
+  | extend Target = coalesce(TargetUPN, TargetName)
+  | extend TargetAccountName = tostring(split(Target, "@")[0]),
+           TargetUPNSuffix = tostring(split(Target, "@")[1])
+  | project TimeGenerated, OperationName, RoleName, Actor, InitiatorIP, Target,
+      TargetAccountName, TargetUPNSuffix, CorrelationId
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: TargetAccountName
+      - identifier: UPNSuffix
+        columnName: TargetUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: InitiatorIP
+customDetails:
+  RoleName: RoleName
+  Actor: Actor
+alertDetailsOverride:
+  alertDisplayNameFormat: "{{RoleName}} assigned to {{Target}} by {{Actor}}"
+falsePositives:
+  - Planned admin onboarding. Ideally every permanent assignment goes through PIM, so treat exceptions as findings.
+version: 1.0.0

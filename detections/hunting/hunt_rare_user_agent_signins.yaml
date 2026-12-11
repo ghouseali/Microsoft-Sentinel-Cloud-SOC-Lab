@@ -1,0 +1,26 @@
+id: 61ff4bf0-c047-4dc5-b67c-c334df8dc7ad
+name: Successful sign-ins with user agents rarely seen in the tenant
+description: |
+  Lists successful sign-ins whose user agent string was used by three or fewer
+  users in the last 14 days. Attack tools (python-requests, curl, Go HTTP
+  clients, AADInternals, ROADtools) stand out against normal browser traffic.
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [SigninLogs]
+tactics: [InitialAccess, CredentialAccess]
+relevantTechniques: [T1078.004]
+query: |
+  let lookback = 14d;
+  let rareAgents = SigninLogs
+      | where TimeGenerated > ago(lookback) and ResultType == "0"
+      | summarize Users = dcount(UserPrincipalName) by UserAgent
+      | where Users <= 3;
+  SigninLogs
+  | where TimeGenerated > ago(lookback) and ResultType == "0"
+  | join kind=inner rareAgents on UserAgent
+  | summarize SignIns = count(), Apps = make_set(AppDisplayName, 10), IPs = make_set(IPAddress, 10),
+      FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+      by UserPrincipalName, UserAgent
+  | extend ToolHint = case(UserAgent has_any ("python", "curl", "Go-http-client", "PowerShell", "aadinternals", "roadtools"), "Scripted client", "")
+  | sort by ToolHint desc, LastSeen desc
+version: 1.0.0

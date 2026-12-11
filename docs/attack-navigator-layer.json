@@ -1,0 +1,100 @@
+{
+  "name": "Microsoft Sentinel Cloud SOC Lab",
+  "versions": {
+    "attack": "20",
+    "navigator": "5.1.0",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Techniques covered by the analytics rules and hunting queries in this repository.",
+  "filters": {
+    "platforms": [
+      "IaaS",
+      "Identity Provider",
+      "Office Suite",
+      "SaaS"
+    ]
+  },
+  "gradient": {
+    "colors": [
+      "#c6dbef",
+      "#08519c"
+    ],
+    "minValue": 0,
+    "maxValue": 3
+  },
+  "techniques": [
+    {
+      "techniqueID": "T1078.004",
+      "score": 5,
+      "comment": "Analytics: Sign-in attempt by a break-glass account; Analytics: Impossible travel between successful sign-ins; Analytics: Successful sign-in over a legacy authentication protocol; Hunting: Azure control-plane operations a caller has never performed before; Hunting: Successful sign-ins with user agents rarely seen in the tenant",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1098.001",
+      "score": 1,
+      "comment": "Analytics: New secret or certificate added to an app registration or service principal",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1098.003",
+      "score": 3,
+      "comment": "Analytics: Owner or User Access Administrator role assigned in Azure; Analytics: Privileged Entra ID role assigned outside PIM activation; Hunting: Azure control-plane operations a caller has never performed before",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1110.003",
+      "score": 1,
+      "comment": "Analytics: Password spray against Entra ID from a single IP",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1485",
+      "score": 1,
+      "comment": "Analytics: Mass deletion of Azure resources by one identity",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1528",
+      "score": 1,
+      "comment": "Hunting: OAuth consent granted to applications with risky permissions",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1556.009",
+      "score": 1,
+      "comment": "Analytics: Conditional Access policy deleted or disabled",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1621",
+      "score": 1,
+      "comment": "Analytics: MFA fatigue (push bombing) against a user",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1651",
+      "score": 1,
+      "comment": "Analytics: Command executed on a VM through Azure Run Command",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1685.002",
+      "score": 1,
+      "comment": "Analytics: Azure diagnostic setting deleted (logging disabled)",
+      "enabled": true
+    },
+    {
+      "techniqueID": "T1686.001",
+      "score": 1,
+      "comment": "Analytics: NSG rule opens a management port to the internet",
+      "enabled": true
+    }
+  ],
+  "legendItems": [
+    {
+      "label": "Covered by a rule",
+      "color": "#08519c"
+    }
+  ]
+}

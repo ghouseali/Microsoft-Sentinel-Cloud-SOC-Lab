@@ -1,0 +1,16 @@
+// Subset of the Azure Monitor AuditLogs table (Microsoft Entra ID audit log).
+// https://learn.microsoft.com/azure/azure-monitor/reference/tables/auditlogs
+.create-merge table AuditLogs (
+    TimeGenerated: datetime,
+    OperationName: string,
+    Category: string,
+    Result: string,
+    ResultReason: string,
+    LoggedByService: string,
+    InitiatedBy: dynamic,
+    TargetResources: dynamic,
+    AdditionalDetails: dynamic,
+    CorrelationId: string,
+    Identity: string,
+    Type: string
+)

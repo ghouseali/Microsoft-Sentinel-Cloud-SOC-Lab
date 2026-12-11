@@ -1,0 +1,24 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "westeurope"
+prefix          = "soclab"
+
+budget_amount         = 20
+budget_contact_emails = ["you@example.com"]
+
+# Set to false on a tenant without Entra ID P1/P2 (sign-in logs need it).
+enable_entra_id_logs = true
+
+high_value_accounts = [
+  { upn = "breakglass01@yourtenant.onmicrosoft.com", role = "BreakGlass" },
+]
+
+enable_identity_containment = true
+
+# Optional: free key from https://www.abuseipdb.com/account/api
+# Pass it on the command line instead of saving it here:
+#   TF_VAR_abuseipdb_api_key=... terraform apply
+enable_ip_enrichment = false
+
+# Optional: Teams (Workflows) or Slack incoming webhook
+# soc_webhook_url = "https://..."

@@ -1,0 +1,27 @@
+id: 1d783ba3-00c2-4c65-abc0-9ae65e213cca
+name: Azure control-plane operations a caller has never performed before
+description: |
+  Compares the last day of Azure Activity against a 30-day baseline per caller
+  and lists write, delete and action operations that are new for that caller.
+  Useful after an identity alert to see what a possibly compromised account
+  changed in Azure.
+requiredDataConnectors:
+  - connectorId: AzureActivity
+    dataTypes: [AzureActivity]
+tactics: [Persistence, PrivilegeEscalation, Impact]
+relevantTechniques: [T1078.004, T1098.003]
+query: |
+  let baseline = AzureActivity
+      | where TimeGenerated between (ago(30d) .. ago(1d))
+      | where ActivityStatusValue in~ ("Success", "Succeeded")
+      | distinct Caller, OperationNameValue;
+  AzureActivity
+  | where TimeGenerated > ago(1d)
+  | where ActivityStatusValue in~ ("Success", "Succeeded")
+  | where OperationNameValue has_any ("/WRITE", "/DELETE", "/ACTION")
+  | join kind=leftanti baseline on Caller, OperationNameValue
+  | summarize Count = count(), Resources = make_set(_ResourceId, 10), IPs = make_set(CallerIpAddress, 5),
+      FirstSeen = min(TimeGenerated)
+      by Caller, OperationNameValue
+  | sort by Caller asc, FirstSeen asc
+version: 1.0.0

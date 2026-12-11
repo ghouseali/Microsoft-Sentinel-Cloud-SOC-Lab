@@ -1,0 +1,23 @@
+// Subset of the Azure Monitor AzureActivity table (subscription activity log).
+// https://learn.microsoft.com/azure/azure-monitor/reference/tables/azureactivity
+.create-merge table AzureActivity (
+    TimeGenerated: datetime,
+    OperationNameValue: string,
+    OperationName: string,
+    ActivityStatusValue: string,
+    ActivitySubstatusValue: string,
+    CategoryValue: string,
+    Level: string,
+    Caller: string,
+    CallerIpAddress: string,
+    SubscriptionId: string,
+    ResourceGroup: string,
+    ResourceProviderValue: string,
+    _ResourceId: string,
+    CorrelationId: string,
+    Properties: string,
+    Properties_d: dynamic,
+    Authorization_d: dynamic,
+    Claims_d: dynamic,
+    Type: string
+)

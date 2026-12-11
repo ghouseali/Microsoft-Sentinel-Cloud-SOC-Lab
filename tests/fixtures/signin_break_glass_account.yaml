@@ -1,0 +1,30 @@
+cases:
+  - name: break-glass account signs in
+    expect: 1
+    events:
+      - table: WatchlistItems
+        row: {WatchlistAlias: HighValueAccounts, SearchKey: BreakGlass01@contoso.com, WatchlistItem: {UserPrincipalName: BreakGlass01@contoso.com, Role: BreakGlass}}
+      - table: SigninLogs
+        ago: 5m
+        row: {UserPrincipalName: breakglass01@contoso.com, IPAddress: 203.0.113.99, ResultType: "0", AppDisplayName: Azure Portal, LocationDetails: {countryOrRegion: US}}
+    assert:
+      Outcome: Success
+      AccountName: breakglass01
+  - name: failed break-glass sign-in is also reported
+    expect: 1
+    events:
+      - table: WatchlistItems
+        row: {WatchlistAlias: HighValueAccounts, SearchKey: BreakGlass01@contoso.com, WatchlistItem: {Role: BreakGlass}}
+      - table: SigninLogs
+        ago: 5m
+        row: {UserPrincipalName: breakglass01@contoso.com, IPAddress: 203.0.113.99, ResultType: "50126"}
+    assert:
+      Outcome: Failure 50126
+  - name: a normal admin in the same watchlist is not a break-glass account
+    expect: 0
+    events:
+      - table: WatchlistItems
+        row: {WatchlistAlias: HighValueAccounts, SearchKey: admin@contoso.com, WatchlistItem: {Role: GlobalAdmin}}
+      - table: SigninLogs
+        ago: 5m
+        row: {UserPrincipalName: admin@contoso.com, IPAddress: 198.51.100.40, ResultType: "0"}

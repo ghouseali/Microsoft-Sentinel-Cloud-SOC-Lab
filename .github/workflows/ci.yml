@@ -1,0 +1,92 @@
+name: SOC Lab CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly re-run catches upstream changes, e.g. ATT&CK revoking a technique we use.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  validate:
+    name: Validate rules and ATT&CK mapping
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Rule schema, house style and ATT&CK checks
+        run: python scripts/validate.py
+      - name: Committed coverage report is up to date
+        run: python scripts/coverage.py --check
+
+  kql-tests:
+    name: KQL tests in a real Kusto engine
+    runs-on: ubuntu-latest
+    services:
+      kusto:
+        # Microsoft's Azure Data Explorer emulator: the same KQL engine Sentinel uses.
+        image: mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+        env:
+          ACCEPT_EULA: "Y"
+        ports:
+          - 8080:8080
+        options: --memory 4g
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Wait for Kusto
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf -X POST -H 'Content-Type: application/json' \
+              -d '{"csl":".show version"}' http://localhost:8080/v1/rest/mgmt && exit 0
+            sleep 3
+          done
+          echo "Kusto did not start"; exit 1
+      - name: Run every rule against its true and false positive fixtures
+        run: python -m pytest -rs --junitxml=kql-results.xml
+        env:
+          KUSTO_REQUIRED: "1"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kql-test-results
+          path: kql-results.xml
+
+  terraform:
+    name: Terraform fmt, validate and Checkov
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17"
+      - run: terraform -chdir=terraform fmt -check -recursive
+      - run: terraform -chdir=terraform init -backend=false -input=false
+      - run: terraform -chdir=terraform validate
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Checkov IaC security scan
+        run: |
+          pip install checkov
+          checkov -d terraform --framework terraform --compact

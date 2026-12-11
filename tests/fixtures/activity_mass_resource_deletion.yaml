@@ -1,0 +1,29 @@
+cases:
+  - name: one identity deletes 12 resources
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 30m
+        step: 10s
+        repeat: 12
+        row: {OperationNameValue: MICROSOFT.COMPUTE/DISKS/DELETE, ActivityStatusValue: Success, Caller: compromised.admin@contoso.com, CallerIpAddress: 203.0.113.5, ResourceGroup: RG-PROD, _ResourceId: "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-prod/providers/microsoft.compute/disks/disk-{i}"}
+    assert:
+      DeletedResources: 12
+  - name: a few deletions during normal clean-up
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 30m
+        repeat: 3
+        row: {OperationNameValue: MICROSOFT.COMPUTE/DISKS/DELETE, ActivityStatusValue: Success, Caller: admin@contoso.com, _ResourceId: "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-dev/providers/microsoft.compute/disks/old-{i}"}
+  - name: start and success events for the same resource count once
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 30m
+        repeat: 9
+        row: {OperationNameValue: MICROSOFT.COMPUTE/DISKS/DELETE, ActivityStatusValue: Success, Caller: admin@contoso.com, _ResourceId: "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-dev/providers/microsoft.compute/disks/d-{i}"}
+      - table: AzureActivity
+        ago: 31m
+        repeat: 9
+        row: {OperationNameValue: MICROSOFT.COMPUTE/DISKS/DELETE, ActivityStatusValue: Start, Caller: admin@contoso.com, _ResourceId: "/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-dev/providers/microsoft.compute/disks/d-{i}"}

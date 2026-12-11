@@ -1,0 +1,41 @@
+cases:
+  - name: subscription Activity Log export deleted
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE
+          ActivityStatusValue: Success
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          SubscriptionId: 00000000-0000-0000-0000-000000000000
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/providers/microsoft.insights/diagnosticSettings/send-to-sentinel
+    assert:
+      SubscriptionLevel: true
+      CallerAccountName: compromised.admin
+  - name: Key Vault diagnostic setting deleted
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: Microsoft.Insights/diagnosticSettings/delete
+          ActivityStatusValue: Success
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.keyvault/vaults/kv-app/providers/microsoft.insights/diagnosticsettings/audit
+    assert:
+      SubscriptionLevel: false
+  - name: Start event alone (operation not completed)
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row: {OperationNameValue: MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE, ActivityStatusValue: Start, Caller: admin@contoso.com, _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/providers/microsoft.insights/diagnosticsettings/x}
+  - name: diagnostic setting created
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row: {OperationNameValue: MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/WRITE, ActivityStatusValue: Success, Caller: admin@contoso.com, _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/providers/microsoft.insights/diagnosticsettings/x}

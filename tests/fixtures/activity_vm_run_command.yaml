@@ -1,0 +1,44 @@
+cases:
+  - name: Run Command action on a VM
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row:
+          OperationNameValue: MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION
+          ActivityStatusValue: Accept
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          ResourceGroup: RG-APP
+          CorrelationId: rc-1
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.compute/virtualmachines/vm-web01
+    assert:
+      VmName: vm-web01
+      Executions: 1
+  - name: managed Run Command resource created
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row:
+          OperationNameValue: Microsoft.Compute/virtualMachines/runCommands/write
+          ActivityStatusValue: Success
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          ResourceGroup: RG-APP
+          CorrelationId: rc-2
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-db01/runCommands/backdoor
+    assert:
+      VmName: vm-db01
+  - name: VM restarted (not a command)
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row: {OperationNameValue: MICROSOFT.COMPUTE/VIRTUALMACHINES/RESTART/ACTION, ActivityStatusValue: Success, Caller: admin@contoso.com, _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.compute/virtualmachines/vm-web01}
+  - name: Run Command that failed authorization
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row: {OperationNameValue: MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION, ActivityStatusValue: Failure, Caller: reader@contoso.com, _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.compute/virtualmachines/vm-web01}

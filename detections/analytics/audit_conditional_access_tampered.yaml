@@ -1,0 +1,60 @@
+id: 3888e9cc-ae28-4cd7-9ef8-31a34cca4b95
+name: Conditional Access policy deleted or disabled
+description: |
+  A Conditional Access policy is deleted, switched off, or moved to report-only.
+  Conditional Access enforces MFA and blocks risky sign-ins, so turning a policy
+  off is a quick way for an attacker with admin rights to weaken authentication
+  for everyone.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [AuditLogs]
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [DefenseEvasion, CredentialAccess, Persistence]
+relevantTechniques: [T1556.009]
+query: |
+  AuditLogs
+  | where TimeGenerated > ago(1h)
+  | where Category == "Policy" and Result =~ "success"
+  | where OperationName in ("Delete conditional access policy", "Update conditional access policy")
+  | mv-expand Target = TargetResources
+  | extend PolicyName = tostring(Target.displayName)
+  | mv-expand Prop = Target.modifiedProperties
+  | where tostring(Prop.displayName) == "ConditionalAccessPolicy"
+  | extend OldState = extract(@'"state":"([^"]+)"', 1, tostring(Prop.oldValue)),
+           NewState = extract(@'"state":"([^"]+)"', 1, tostring(Prop.newValue))
+  | extend Change = case(
+      OperationName == "Delete conditional access policy", "Deleted",
+      OldState == "enabled" and NewState == "disabled", "Disabled",
+      OldState == "enabled" and NewState == "enabledForReportingButNotEnforced", "Set to report-only",
+      "")
+  | where isnotempty(Change)
+  | extend Actor = coalesce(tostring(InitiatedBy.user.userPrincipalName),
+                            tostring(InitiatedBy.app.displayName)),
+           InitiatorIP = tostring(InitiatedBy.user.ipAddress)
+  | extend ActorAccountName = tostring(split(Actor, "@")[0]),
+           ActorUPNSuffix = tostring(split(Actor, "@")[1])
+  | project TimeGenerated, PolicyName, Change, OldState, NewState, Actor,
+      ActorAccountName, ActorUPNSuffix, InitiatorIP, CorrelationId
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: ActorAccountName
+      - identifier: UPNSuffix
+        columnName: ActorUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: InitiatorIP
+customDetails:
+  PolicyName: PolicyName
+  Change: Change
+alertDetailsOverride:
+  alertDisplayNameFormat: "Conditional Access policy '{{PolicyName}}' {{Change}} by {{Actor}}"
+falsePositives:
+  - Approved changes during a Conditional Access redesign. Pair with change tickets.
+version: 1.0.0

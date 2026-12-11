@@ -1,0 +1,72 @@
+cases:
+  - name: RDP opened to any source
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE
+          ActivityStatusValue: Start
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          ResourceGroup: rg-app
+          CorrelationId: nsg-1
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.network/networksecuritygroups/nsg-web/securityrules/allow-rdp
+          Properties_d:
+            requestbody: '{"properties":{"protocol":"Tcp","sourcePortRange":"*","destinationPortRange":"3389","sourceAddressPrefix":"*","destinationAddressPrefix":"*","access":"Allow","priority":100,"direction":"Inbound"}}'
+      - table: AzureActivity
+        ago: 4m
+        row: {OperationNameValue: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE, ActivityStatusValue: Success, Caller: compromised.admin@contoso.com, CorrelationId: nsg-1, _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.network/networksecuritygroups/nsg-web/securityrules/allow-rdp}
+    assert:
+      NsgRule: allow-rdp
+      OpenPorts: ["3389"]
+  - name: port range 20-25 from Internet tag via prefixes list
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE
+          ActivityStatusValue: Start
+          Caller: dev@contoso.com
+          CallerIpAddress: 198.51.100.3
+          CorrelationId: nsg-2
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.network/networksecuritygroups/nsg-web/securityrules/ssh-range
+          Properties_d:
+            requestbody: '{"properties":{"protocol":"Tcp","destinationPortRanges":["20-25","443"],"sourceAddressPrefixes":["10.0.0.0/8","Internet"],"access":"Allow","priority":110,"direction":"Inbound"}}'
+  - name: RDP allowed only from the corporate range
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE
+          ActivityStatusValue: Start
+          Caller: admin@contoso.com
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.network/networksecuritygroups/nsg-web/securityrules/rdp-corp
+          Properties_d:
+            requestbody: '{"properties":{"destinationPortRange":"3389","sourceAddressPrefix":"198.51.100.0/24","access":"Allow","direction":"Inbound"}}'
+  - name: HTTPS opened to the internet is fine
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE
+          ActivityStatusValue: Start
+          Caller: admin@contoso.com
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.network/networksecuritygroups/nsg-web/securityrules/https
+          Properties_d:
+            requestbody: '{"properties":{"destinationPortRange":"443","sourceAddressPrefix":"*","access":"Allow","direction":"Inbound"}}'
+  - name: deny rule for RDP from anywhere
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 5m
+        row:
+          OperationNameValue: MICROSOFT.NETWORK/NETWORKSECURITYGROUPS/SECURITYRULES/WRITE
+          ActivityStatusValue: Start
+          Caller: admin@contoso.com
+          _ResourceId: /subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/rg-app/providers/microsoft.network/networksecuritygroups/nsg-web/securityrules/deny-rdp
+          Properties_d:
+            requestbody: '{"properties":{"destinationPortRange":"3389","sourceAddressPrefix":"*","access":"Deny","direction":"Inbound"}}'

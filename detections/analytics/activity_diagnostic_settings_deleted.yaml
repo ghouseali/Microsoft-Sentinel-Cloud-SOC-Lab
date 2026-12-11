@@ -1,0 +1,47 @@
+id: 90759107-bb46-46e1-b1c0-8ae8436c3dc5
+name: Azure diagnostic setting deleted (logging disabled)
+description: |
+  A diagnostic setting is deleted from an Azure resource or subscription. That
+  stops the resource's logs from reaching Sentinel, so attackers do it before the
+  noisy part of an intrusion. Deleting the subscription Activity Log export is
+  flagged as the most serious case.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActivity
+    dataTypes: [AzureActivity]
+queryFrequency: 15m
+queryPeriod: 15m
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [DefenseEvasion]
+relevantTechniques: [T1685.002]
+query: |
+  AzureActivity
+  | where TimeGenerated > ago(15m)
+  | where OperationNameValue =~ "MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE"
+  | where ActivityStatusValue in~ ("Success", "Succeeded")
+  | extend TargetResource = tostring(split(tolower(_ResourceId), "/providers/microsoft.insights/diagnosticsettings/", 0)[0])
+  | extend SubscriptionLevel = TargetResource matches regex @"(?i)^/subscriptions/[^/]+$"
+  | summarize TimeGenerated = max(TimeGenerated), DeletedSettings = make_set(_ResourceId, 20),
+      SubscriptionLevel = max(toint(SubscriptionLevel))
+      by Caller, CallerIpAddress, SubscriptionId
+  | extend SubscriptionLevel = SubscriptionLevel == 1
+  | extend CallerAccountName = tostring(split(Caller, "@")[0]),
+           CallerUPNSuffix = tostring(split(Caller, "@")[1])
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: CallerAccountName
+      - identifier: UPNSuffix
+        columnName: CallerUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIpAddress
+customDetails:
+  DeletedSettings: DeletedSettings
+  SubscriptionLevel: SubscriptionLevel
+falsePositives:
+  - Infrastructure-as-code pipelines replacing a diagnostic setting. Exclude the pipeline identity if it is noisy.
+version: 1.0.0

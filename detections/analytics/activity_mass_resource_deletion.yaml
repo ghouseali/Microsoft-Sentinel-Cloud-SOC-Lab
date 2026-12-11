@@ -1,0 +1,52 @@
+id: 74ff8b81-f82f-40f0-be8a-b7d183b4758e
+name: Mass deletion of Azure resources by one identity
+description: |
+  One identity deletes many Azure resources in a short time. This matches cloud
+  ransomware and sabotage, where an attacker destroys VMs, disks, backups and
+  storage after taking over an admin account.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActivity
+    dataTypes: [AzureActivity]
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [Impact]
+relevantTechniques: [T1485]
+query: |
+  let threshold = 10;
+  AzureActivity
+  | where TimeGenerated > ago(1h)
+  | where OperationNameValue endswith "/DELETE"
+  | where ActivityStatusValue in~ ("Success", "Succeeded")
+  // Deleting a diagnostic setting is covered by its own rule.
+  | where OperationNameValue !~ "MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE"
+  | summarize DeletedResources = dcount(_ResourceId),
+      ResourceTypes = make_set(tostring(split(OperationNameValue, "/DELETE")[0]), 20),
+      ResourceGroups = make_set(ResourceGroup, 20),
+      SampleResources = make_set(_ResourceId, 10),
+      FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+      by Caller, CallerIpAddress
+  | where DeletedResources >= threshold
+  | extend CallerAccountName = tostring(split(Caller, "@")[0]),
+           CallerUPNSuffix = tostring(split(Caller, "@")[1])
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: CallerAccountName
+      - identifier: UPNSuffix
+        columnName: CallerUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIpAddress
+customDetails:
+  DeletedResources: DeletedResources
+  ResourceTypes: ResourceTypes
+alertDetailsOverride:
+  alertDisplayNameFormat: "{{Caller}} deleted {{DeletedResources}} Azure resources in one hour"
+falsePositives:
+  - Tear-down of test environments by a pipeline (terraform destroy). Exclude the pipeline identity.
+version: 1.0.0

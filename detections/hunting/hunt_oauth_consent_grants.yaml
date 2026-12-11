@@ -1,0 +1,27 @@
+id: d81e8c33-199d-4442-85d9-5e8b8cd2e10a
+name: OAuth consent granted to applications with risky permissions
+description: |
+  Lists user and admin consents to applications that request mailbox, file or
+  directory write permissions. Illicit consent grants give an attacker's app
+  persistent access to data without needing the user's password.
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [AuditLogs]
+tactics: [Persistence, CredentialAccess]
+relevantTechniques: [T1528]
+query: |
+  let riskyScopes = dynamic(["Mail.Read", "Mail.ReadWrite", "Mail.Send", "Files.ReadWrite.All",
+      "Sites.ReadWrite.All", "Directory.ReadWrite.All", "offline_access", "full_access_as_app"]);
+  AuditLogs
+  | where TimeGenerated > ago(30d)
+  | where OperationName == "Consent to application" and Result =~ "success"
+  | mv-expand Target = TargetResources
+  | mv-expand Prop = Target.modifiedProperties
+  | where tostring(Prop.displayName) == "ConsentAction.Permissions"
+  | extend Permissions = tostring(Prop.newValue)
+  | where Permissions has_any (riskyScopes)
+  | extend App = tostring(TargetResources[0].displayName),
+           ConsentedBy = tostring(InitiatedBy.user.userPrincipalName),
+           IsAdminConsent = tostring(AdditionalDetails) has "\"value\":\"True\""
+  | project TimeGenerated, App, ConsentedBy, IsAdminConsent, Permissions, CorrelationId
+version: 1.0.0

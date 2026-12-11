@@ -1,0 +1,9 @@
+// Stand-in for Microsoft Sentinel's built-in _GetWatchlist() function, so rules
+// that use watchlists run unchanged in the local test engine.
+.create-merge table WatchlistItems (WatchlistAlias: string, SearchKey: string, WatchlistItem: dynamic)
+
+.create-or-alter function _GetWatchlist(alias: string) {
+    WatchlistItems
+    | where WatchlistAlias == alias
+    | project SearchKey, WatchlistItem
+}

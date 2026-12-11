@@ -1,0 +1,62 @@
+id: 1ec1a9e9-01d5-4305-a6b0-5cbd9a933e64
+name: Owner or User Access Administrator role assigned in Azure
+description: |
+  An Azure RBAC assignment grants Owner or User Access Administrator. Both roles
+  can grant any other permission, so this is how attackers lock in control of a
+  subscription after the first compromise.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActivity
+    dataTypes: [AzureActivity]
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [PrivilegeEscalation, Persistence]
+relevantTechniques: [T1098.003]
+query: |
+  // Built-in role definition IDs are the same in every tenant.
+  let privilegedRoles = datatable(RoleDefinitionGuid: string, RoleName: string) [
+      "8e3af657-a8ff-443c-a75c-2fe8c4bcb635", "Owner",
+      "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9", "User Access Administrator",
+      "f58310d9-a9f6-439a-9e8d-f62e7b41a168", "Role Based Access Control Administrator"];
+  AzureActivity
+  | where TimeGenerated > ago(1h)
+  | where OperationNameValue =~ "MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE"
+  | where isnotempty(tostring(Properties_d.requestbody))
+  // Key casing differs between clients (Properties vs properties), so normalise it.
+  | extend Request = parse_json(tolower(tostring(Properties_d.requestbody))).properties
+  | extend RoleDefinitionGuid = tostring(split(tostring(Request.roledefinitionid), "/")[-1]),
+           AssigneeObjectId = tostring(Request.principalid),
+           AssigneeType = tostring(Request.principaltype),
+           Scope = tostring(Request.scope)
+  | join kind=inner privilegedRoles on RoleDefinitionGuid
+  | summarize arg_max(TimeGenerated, *) by CorrelationId
+  | extend CallerAccountName = tostring(split(Caller, "@")[0]),
+           CallerUPNSuffix = tostring(split(Caller, "@")[1])
+  | project TimeGenerated, RoleName, Scope, AssigneeObjectId, AssigneeType, Caller,
+      CallerAccountName, CallerUPNSuffix, CallerIpAddress, CorrelationId
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: CallerAccountName
+      - identifier: UPNSuffix
+        columnName: CallerUPNSuffix
+  - entityType: Account
+    fieldMappings:
+      - identifier: AadUserId
+        columnName: AssigneeObjectId
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIpAddress
+customDetails:
+  RoleName: RoleName
+  Scope: Scope
+  AssigneeType: AssigneeType
+alertDetailsOverride:
+  alertDisplayNameFormat: "{{RoleName}} granted at {{Scope}} by {{Caller}}"
+falsePositives:
+  - Subscription vending or landing-zone pipelines. Exclude their service principals by object ID.
+version: 1.0.0

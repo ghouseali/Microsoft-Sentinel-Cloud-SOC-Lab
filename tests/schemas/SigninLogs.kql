@@ -1,0 +1,25 @@
+// Subset of the Azure Monitor SigninLogs table. Column names and types follow
+// https://learn.microsoft.com/azure/azure-monitor/reference/tables/signinlogs
+.create-merge table SigninLogs (
+    TimeGenerated: datetime,
+    UserPrincipalName: string,
+    UserId: string,
+    UserDisplayName: string,
+    Identity: string,
+    IPAddress: string,
+    ResultType: string,
+    ResultDescription: string,
+    AppDisplayName: string,
+    AppId: string,
+    ClientAppUsed: string,
+    UserAgent: string,
+    Location: string,
+    LocationDetails: dynamic,
+    DeviceDetail: dynamic,
+    Status: dynamic,
+    AuthenticationRequirement: string,
+    ConditionalAccessStatus: string,
+    RiskLevelDuringSignIn: string,
+    CorrelationId: string,
+    Type: string
+)

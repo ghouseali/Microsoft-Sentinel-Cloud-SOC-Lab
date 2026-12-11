@@ -1,0 +1,48 @@
+id: 94530b19-6a78-44ea-bcff-03c3fda99625
+name: Sign-in attempt by a break-glass account
+description: |
+  Any sign-in attempt, successful or failed, by an emergency access (break-glass)
+  account. These accounts are excluded from Conditional Access and should only be
+  used in an outage, so every use needs a human to confirm it. Accounts are kept
+  in the HighValueAccounts watchlist, which Terraform deploys.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [SigninLogs]
+queryFrequency: 15m
+queryPeriod: 15m
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [InitialAccess, PrivilegeEscalation]
+relevantTechniques: [T1078.004]
+query: |
+  let breakGlass = _GetWatchlist("HighValueAccounts")
+      | where tostring(WatchlistItem.Role) == "BreakGlass"
+      | project UserPrincipalName = tolower(SearchKey);
+  SigninLogs
+  | where TimeGenerated > ago(15m)
+  | extend UserPrincipalName = tolower(UserPrincipalName)
+  | join kind=inner breakGlass on UserPrincipalName
+  | extend Outcome = iff(ResultType == "0", "Success", strcat("Failure ", ResultType))
+  | extend Country = tostring(LocationDetails.countryOrRegion)
+  | extend AccountName = tostring(split(UserPrincipalName, "@")[0]),
+           AccountUPNSuffix = tostring(split(UserPrincipalName, "@")[1])
+  | project TimeGenerated, UserPrincipalName, AccountName, AccountUPNSuffix, UserId,
+      IPAddress, Country, AppDisplayName, Outcome, UserAgent
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: AccountName
+      - identifier: UPNSuffix
+        columnName: AccountUPNSuffix
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: IPAddress
+customDetails:
+  Outcome: Outcome
+  Country: Country
+falsePositives:
+  - Scheduled break-glass credential tests. Confirm against the change calendar.
+version: 1.0.0

@@ -1,0 +1,51 @@
+id: 32dcdf1e-eaf7-4d6c-b8ea-0dd672f54818
+name: Successful sign-in over a legacy authentication protocol
+description: |
+  A user signs in successfully with a legacy protocol (IMAP, POP3, SMTP AUTH and
+  similar). Legacy protocols cannot do MFA, so they are a favourite path for
+  password spray and credential stuffing. Any success here means a Conditional
+  Access gap that should be closed.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [SigninLogs]
+queryFrequency: 1h
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [InitialAccess]
+relevantTechniques: [T1078.004]
+query: |
+  let legacyClients = dynamic([
+      "IMAP4", "POP3", "SMTP", "Authenticated SMTP", "Exchange Web Services",
+      "MAPI Over HTTP", "Outlook Anywhere (RPC over HTTP)", "Offline Address Book",
+      "AutoDiscover", "Exchange Online PowerShell", "Reporting Web Services",
+      "Other clients"]);
+  SigninLogs
+  | where TimeGenerated > ago(1h)
+  | where ResultType == "0"
+  | where ClientAppUsed in (legacyClients)
+  | summarize SignIns = count(), Protocols = make_set(ClientAppUsed),
+      FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+      UserId = take_any(UserId)
+      by UserPrincipalName, IPAddress
+  | extend AccountName = tostring(split(UserPrincipalName, "@")[0]),
+           AccountUPNSuffix = tostring(split(UserPrincipalName, "@")[1])
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: AccountName
+      - identifier: UPNSuffix
+        columnName: AccountUPNSuffix
+      - identifier: AadUserId
+        columnName: UserId
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: IPAddress
+customDetails:
+  Protocols: Protocols
+falsePositives:
+  - Old multifunction printers or line-of-business apps using SMTP AUTH. Move them to an app password replacement or an exclusion group with a ticket.
+version: 1.0.0

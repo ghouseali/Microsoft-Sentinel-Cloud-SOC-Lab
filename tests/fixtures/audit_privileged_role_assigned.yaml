@@ -1,0 +1,54 @@
+cases:
+  - name: Global Administrator added directly
+    expect: 1
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Add member to role
+          Category: RoleManagement
+          Result: success
+          LoggedByService: Core Directory
+          CorrelationId: 0d1f-role-1
+          InitiatedBy: {user: {userPrincipalName: compromised.admin@contoso.com, ipAddress: 203.0.113.5}}
+          TargetResources:
+            - type: User
+              userPrincipalName: backdoor@contoso.com
+              modifiedProperties:
+                - {displayName: Role.ObjectID, oldValue: null, newValue: '"62e90394-69f5-4237-9190-012177145e10"'}
+                - {displayName: Role.DisplayName, oldValue: null, newValue: '"Global Administrator"'}
+            - {type: Role, displayName: Global Administrator}
+    assert:
+      RoleName: Global Administrator
+      Actor: compromised.admin@contoso.com
+      Target: backdoor@contoso.com
+  - name: just-in-time PIM activation is expected
+    expect: 0
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Add member to role completed (PIM activation)
+          Category: RoleManagement
+          Result: success
+          InitiatedBy: {user: {userPrincipalName: admin@contoso.com}}
+          TargetResources:
+            - type: User
+              userPrincipalName: admin@contoso.com
+              modifiedProperties:
+                - {displayName: Role.DisplayName, newValue: '"Global Administrator"'}
+  - name: low-privilege role is not alerted
+    expect: 0
+    events:
+      - table: AuditLogs
+        ago: 10m
+        row:
+          OperationName: Add member to role
+          Category: RoleManagement
+          Result: success
+          InitiatedBy: {user: {userPrincipalName: helpdesk@contoso.com}}
+          TargetResources:
+            - type: User
+              userPrincipalName: analyst@contoso.com
+              modifiedProperties:
+                - {displayName: Role.DisplayName, newValue: '"Reports Reader"'}

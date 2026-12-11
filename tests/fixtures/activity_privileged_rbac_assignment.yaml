@@ -1,0 +1,46 @@
+cases:
+  - name: Owner granted on the subscription
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row:
+          OperationNameValue: MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE
+          ActivityStatusValue: Start
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          CorrelationId: rbac-1
+          Properties_d:
+            requestbody: '{"Id":"f1","Properties":{"PrincipalId":"66666666-6666-6666-6666-666666666666","PrincipalType":"User","RoleDefinitionId":"/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/8e3af657-a8ff-443c-a75c-2fe8c4bcb635","Scope":"/subscriptions/00000000-0000-0000-0000-000000000000"}}'
+      - table: AzureActivity
+        ago: 9m
+        row: {OperationNameValue: MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE, ActivityStatusValue: Success, Caller: compromised.admin@contoso.com, CorrelationId: rbac-1}
+    assert:
+      RoleName: Owner
+      AssigneeObjectId: 66666666-6666-6666-6666-666666666666
+  - name: User Access Administrator with lower-case request keys
+    expect: 1
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row:
+          OperationNameValue: Microsoft.Authorization/roleAssignments/write
+          ActivityStatusValue: Start
+          Caller: compromised.admin@contoso.com
+          CallerIpAddress: 203.0.113.5
+          CorrelationId: rbac-2
+          Properties_d:
+            requestbody: '{"properties":{"principalId":"77777777-7777-7777-7777-777777777777","principalType":"ServicePrincipal","roleDefinitionId":"/providers/Microsoft.Authorization/roleDefinitions/18D7D88D-D35E-4FB5-A5C3-7773C20A72D9","scope":"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-app"}}'
+    assert:
+      RoleName: User Access Administrator
+  - name: Reader role assignment
+    expect: 0
+    events:
+      - table: AzureActivity
+        ago: 10m
+        row:
+          OperationNameValue: MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE
+          ActivityStatusValue: Start
+          Caller: admin@contoso.com
+          Properties_d:
+            requestbody: '{"Properties":{"PrincipalId":"88888888-8888-8888-8888-888888888888","RoleDefinitionId":"/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7","Scope":"/subscriptions/00000000-0000-0000-0000-000000000000"}}'

@@ -1,0 +1,56 @@
+id: 4e33d36c-58d6-42fa-a8bf-42eeffb99b45
+name: MFA fatigue (push bombing) against a user
+description: |
+  A user receives many MFA push requests that are denied or not answered within an
+  hour. Attackers who already hold the password spam push prompts until the user
+  approves one to make them stop. The alert is raised to High severity when a
+  successful sign-in follows the failed prompts.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes: [SigninLogs]
+queryFrequency: 30m
+queryPeriod: 1h
+triggerOperator: gt
+triggerThreshold: 0
+tactics: [CredentialAccess]
+relevantTechniques: [T1621]
+query: |
+  // 500121 = authentication failed during strong authentication request
+  let minPrompts = 5;
+  SigninLogs
+  | where TimeGenerated > ago(1h)
+  | where ResultType in ("500121", "0")
+  | summarize
+      DeniedPrompts = countif(ResultType == "500121"),
+      FirstDenied = minif(TimeGenerated, ResultType == "500121"),
+      LastSuccess = maxif(TimeGenerated, ResultType == "0"),
+      SourceIPs = make_set(IPAddress, 20),
+      Countries = make_set(tostring(LocationDetails.countryOrRegion), 10),
+      UserId = take_any(UserId)
+      by UserPrincipalName
+  | where DeniedPrompts >= minPrompts
+  | extend ApprovedAfterSpam = isnotnull(LastSuccess) and LastSuccess > FirstDenied
+  | extend AlertSeverity = iff(ApprovedAfterSpam, "High", "Medium")
+  | extend AccountName = tostring(split(UserPrincipalName, "@")[0]),
+           AccountUPNSuffix = tostring(split(UserPrincipalName, "@")[1])
+  | project UserPrincipalName, AccountName, AccountUPNSuffix, UserId, DeniedPrompts,
+      ApprovedAfterSpam, AlertSeverity, SourceIPs, Countries, FirstDenied, LastSuccess
+entityMappings:
+  - entityType: Account
+    fieldMappings:
+      - identifier: Name
+        columnName: AccountName
+      - identifier: UPNSuffix
+        columnName: AccountUPNSuffix
+      - identifier: AadUserId
+        columnName: UserId
+customDetails:
+  DeniedPrompts: DeniedPrompts
+  ApprovedAfterSpam: ApprovedAfterSpam
+alertDetailsOverride:
+  alertDisplayNameFormat: "MFA fatigue against {{UserPrincipalName}} ({{DeniedPrompts}} denied prompts)"
+  alertSeverityColumnName: AlertSeverity
+falsePositives:
+  - A user with a broken authenticator app or a phone without network coverage.
+version: 1.0.0
