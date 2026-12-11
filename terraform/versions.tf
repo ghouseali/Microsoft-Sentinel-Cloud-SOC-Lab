@@ -24,6 +24,18 @@ provider "azurerm" {
     }
   }
   subscription_id = var.subscription_id
+
+  # A new subscription has most resource providers unregistered.
+  resource_providers_to_register = [
+    "Microsoft.Consumption",
+    "Microsoft.Insights",
+    "Microsoft.KeyVault",
+    "Microsoft.Logic",
+    "Microsoft.OperationalInsights",
+    "Microsoft.OperationsManagement",
+    "Microsoft.SecurityInsights",
+    "Microsoft.Web",
+  ]
 }
 
 provider "azuread" {}

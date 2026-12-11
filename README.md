@@ -164,10 +164,13 @@ and a failed far-away sign-in all stay quiet ([fixture](tests/fixtures/signin_im
 
 ## Deploy it
 
+New to Azure? Follow the [step-by-step guide for a free Azure account](docs/DEPLOY_GUIDE.md),
+which covers costs, installation, simulations, screenshots and teardown.
+
 You need an Azure subscription (the [free account](https://azure.microsoft.com/free/) works),
-Terraform 1.11+ and the Azure CLI. Entra ID sign-in logs need a P1 or P2 licence
-(a free Entra ID P2 trial works). Without it, set `enable_entra_id_logs = false`
-and the Azure Activity rules still work.
+Terraform 1.11+ and the Azure CLI. Entra ID sign-in logs need a P1 or P2 licence.
+Without one, set `enable_entra_id_logs = false`: Terraform then deploys only the
+Azure Activity rules and skips the identity rules and automation.
 
 ```bash
 az login

@@ -3,9 +3,17 @@
 
 locals {
   rule_files = fileset("${path.module}/../detections/analytics", "*.yaml")
-  rules = {
+  all_rules = {
     for f in local.rule_files :
     trimsuffix(f, ".yaml") => yamldecode(file("${path.module}/../detections/analytics/${f}"))
+  }
+
+  # Skip rules whose data source is switched off. Sentinel rejects a rule whose
+  # query references a table that receives no data.
+  enabled_connectors = concat(["AzureActivity"], var.enable_entra_id_logs ? ["AzureActiveDirectory"] : [])
+  rules = {
+    for name, rule in local.all_rules : name => rule
+    if alltrue([for c in rule.requiredDataConnectors : contains(local.enabled_connectors, c.connectorId)])
   }
 
   trigger_operators = { gt = "GreaterThan", lt = "LessThan", eq = "Equal", ne = "NotEqual" }

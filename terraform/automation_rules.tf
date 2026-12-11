@@ -10,10 +10,15 @@ locals {
     "signin_break_glass_account",
     "signin_legacy_auth_success",
   ]
+
+  # Identity automation only makes sense when Entra ID logs are collected.
+  identity_automation = var.enable_entra_id_logs
+  containment         = var.enable_entra_id_logs && var.enable_identity_containment
 }
 
 # 1. Every incident from an identity rule gets a triage checklist as incident tasks.
 resource "azurerm_sentinel_automation_rule" "identity_triage_tasks" {
+  count                      = local.identity_automation ? 1 : 0
   name                       = uuidv5("url", "soclab/automation/identity-triage-tasks")
   log_analytics_workspace_id = azurerm_sentinel_log_analytics_workspace_onboarding.soc.workspace_id
   display_name               = "Identity incidents: add triage tasks"
@@ -54,7 +59,7 @@ resource "azurerm_sentinel_automation_rule" "identity_triage_tasks" {
 
 # 2. MFA fatigue where the user finally approved a prompt: contain right away.
 resource "azurerm_sentinel_automation_rule" "contain_mfa_fatigue" {
-  count                      = var.enable_identity_containment ? 1 : 0
+  count                      = local.containment ? 1 : 0
   name                       = uuidv5("url", "soclab/automation/contain-mfa-fatigue")
   log_analytics_workspace_id = azurerm_sentinel_log_analytics_workspace_onboarding.soc.workspace_id
   display_name               = "MFA fatigue approved: revoke sessions"
@@ -98,7 +103,7 @@ resource "azurerm_sentinel_automation_rule" "contain_mfa_fatigue" {
 
 # 3. Impossible travel: revoke sessions so a stolen token stops working.
 resource "azurerm_sentinel_automation_rule" "contain_impossible_travel" {
-  count                      = var.enable_identity_containment ? 1 : 0
+  count                      = local.containment ? 1 : 0
   name                       = uuidv5("url", "soclab/automation/contain-impossible-travel")
   log_analytics_workspace_id = azurerm_sentinel_log_analytics_workspace_onboarding.soc.workspace_id
   display_name               = "Impossible travel: revoke sessions"

@@ -82,13 +82,16 @@ resource "azuread_app_role_assignment" "revoke_sessions" {
 
 # Sentinel runs playbooks from automation rules as its own first-party app
 # ("Azure Security Insights"), which needs this role on the playbooks' group.
-data "azuread_service_principal" "sentinel" {
-  client_id = "98785600-1bb7-4fb9-b9fa-19afe2c8a360"
+# In a brand-new tenant this service principal may not exist yet, so create it
+# if needed (use_existing adopts it when it is already there).
+resource "azuread_service_principal" "sentinel" {
+  client_id    = "98785600-1bb7-4fb9-b9fa-19afe2c8a360"
+  use_existing = true
 }
 
 resource "azurerm_role_assignment" "sentinel_runs_playbooks" {
   scope                = azurerm_resource_group.soc.id
   role_definition_name = "Microsoft Sentinel Automation Contributor"
-  principal_id         = data.azuread_service_principal.sentinel.object_id
+  principal_id         = azuread_service_principal.sentinel.object_id
   principal_type       = "ServicePrincipal"
 }

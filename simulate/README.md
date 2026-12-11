@@ -5,8 +5,13 @@ incidents for the README. Only run them in **your own lab subscription and tenan
 
 ## Azure control plane (scripted)
 
+```powershell
+# Windows PowerShell
+.\simulate\azure_activity.ps1 -ResourceGroup rg-soclab-sentinel -Scenario all
+```
+
 ```bash
-az login
+# macOS / Linux / Git Bash
 ./simulate/azure_activity.sh rg-soclab-sentinel all
 ```
 
